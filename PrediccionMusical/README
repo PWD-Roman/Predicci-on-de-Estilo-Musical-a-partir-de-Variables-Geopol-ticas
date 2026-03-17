@@ -1,0 +1,328 @@
+# Prediccion de estilo musical apartir de geopolitica 
+
+Este proyecto busca Predecir el tipo de musica que escuchan las poblaciones apatir de las 
+condiciones geopoliticas que los acompañan.
+
+## Data set 
+
+En la investigacion me di cuenta que no existia un dataset que cumpliera con lo que yo necesitaba para 
+realizar mis predicciones por lo que haciendo uso de mas de un dataset en linea decidi crear el propio
+
+En un primer lugar pense en utilizar el dataset "The World's Music Charts" que ofrece la pagina Tsort.info por si 
+largo periodo de recoleccion de datos que va desde 1900 hasta [] sin embargo el estado del dataset que exponia el sitio original requeria mucho trabajo de post procesado fue entonces que me tope con el github de "fjdor" que anteriormente habia trabajado con el mismo conjunto de datos y presentado archivos .RDA ya limpios y segmentados 
+
+Para los usos de este articulo usaremos el llamado "songs.rda" que se encuentra publico en su repositorio, con un simple script de python pasaremos ese archivo a un formato mas manejable como lo es el csv 
+
+cullas columnas son las siguientes:
+- artist,
+- name,
+- year,
+- final_score,
+- raw_usa,
+- raw_eng,
+- raw_eur,
+- raw_row
+
+Otro problema asociado al dataset "tsort" es que su recoleccion se centraba unicamente en el artista, nombre, año y el score de los exitos musicales por lo que se quedaba corta la informacion que necesitavamos para nuestro modelo, una respuesta para solucionar esto fue agregar campos nuevos de informacion.
+
+Haciendo uso de los "Audio Features" que ofrece el API de spotify agregue las siguientes variables con la finalidad de medir de forma mas acertada el "stilo" de la musica.
+
+valence (Valencia): Un número de 0.0 a 1.0. Describe la "positividad" musical.
+
+    - Baja valencia: Música triste, deprimente, enojada (ej. Grunge en los 90).
+
+    - Alta valencia: Música feliz, alegre, eufórica (ej. Disco en los 70).
+
+energy (Energía): Mide la intensidad y actividad. Una canción de Death Metal tiene alta energía; un preludio de Bach, baja. Ayuda a ver si la sociedad prefiere música "de escape" o "de reflexión".
+
+Variables de "Ritmo y Estructura"
+
+    tempo (BPM): El ritmo cardíaco de la canción. Es fundamental para ver si en tiempos de ansiedad social el ritmo sube (ansiedad/euforia) o baja (calma/depresión).
+
+    danceability (Bailabilidad): Qué tan rítmica y estable es la canción para bailar. Útil para medir periodos de hedonismo social vs. periodos de introspección.
+
+    mode (Modo): Indica si la canción está en una escala Mayor (1) o Menor (0). Históricamente, las escalas menores se asocian con tensión o melancolía.
+
+Variables de "Textura Sonora"
+
+    acousticness: Qué tan "acústica" es la canción vs. electrónica/sintética. (Ej. ¿Afectó la crisis del petróleo de los 70 al auge de los sintetizadores?).
+
+    loudness: El volumen promedio en decibelios (dB). Útil para medir la "agresividad" sonora en periodos de protesta.
+
+*valence, energy, tempo, danceability, mode, acousticness, loudness*
+
+El dataset que usaremos para la siguiente tarea sera el siguiente "Spotify_1Million_Tracks" asegurandonos que el mayor numero de canciones se encuentre en el, uno de los primeros retos a tomar en cuenta es la discrepancia de los nombres de las columnas en ambos dataset las "llaves" que usaremos para unirlos son los campos artista y nombre de la cancion pero en ambos es diferente:
+
+tsort -> "artist", "name"
+spotify -> "artistname", "trackname"
+
+por lo que pasaremos a normalizar los dataset cambiando el nombre de las columnas en el de spotify y cambiando todos los nombres a minisculas en ambos casos.
+
+Estos son nuestros primeros resultados de merge:
+
+PROCESO COMPLETADO
+Total TSORT: 5000 canciones.
+Conseguidas en Spotify: 1880 (37.6%)
+Perdidas: 3120
+
+realizare un proceso de limpieza mas duro para el siguiente intento donde ademas de colocar todo en minusculas tome en cuenta la eliminacion de signos de puntuacion, contenido entre parentecis etc...
+
+Resultados del siguiente intento
+PROCESO COMPLETADO
+Total TSORT: 5000 canciones.
+Conseguidas en Spotify: 2921 (58.42%)
+Perdidas: 2079
+
+Una vez implementadas las tecnicas de limpieza y normalizacion mas agresivas pasamos de un 37% a un 58% que es una mejora conciderable pero aun insuficiente, sin embargo llegamos a un techa en el matching exacto puesto que las canciones que aun no son encontradas presentan caracteristicas que las diferencian en estructura entre si aqui un ejemplo de canciones no encontradas:
+
+                                artist                        name
+0                          Bing Crosby             White Christmas
+4                          Celine Dion         My Heart Will Go On
+6                      Sinead O'Connor        Nothing Compares 2 U
+9                           Elton John      Candle in the Wind '97
+13                                Cher                     Believe
+25               P Diddy & Faith Evans         I'll Be Missing You
+34                      USA For Africa            We Are the World
+36  John Travolta & Olivia Newton-John  You're the One That I Want
+37                         Los Del Rio                    Macarena
+46                         Ace of Base                    The Sign
+48                                UB40  Can't Help Falling in Love
+53                    Barbra Streisand             A Woman in Love
+62                           All-4-One                     I Swear
+65                        Ricky Martin         Livin' La Vida Loca
+69                             Archies                 Sugar Sugar
+76                  The Rolling Stones                       Angie
+77                       Vaughn Monroe   (Ghost) Riders in the Sky
+78                         Boyz II Men             End of the Road
+79                        Phil Collins     Another Day in Paradise
+81                       Frank Sinatra      Strangers in the Night
+
+Para seguir mejorando con los resultados utilizaremos una tecnica llamada "fuzzy matching" que buscara porcentajes de coincidencia entre los nombres de las canciones asegurandonos que se asignen los audio features aunque el nombre varie, las areas mas afectadas por este problema son las siguientes:
+- Remastered
+- Radio Edit
+- Live
+- Remix
+- Pt. / Part
+- Años
+
+Como el proceso seria extremandamente lento si comparamos cada una de las canciones en el dataset usaremos bloqueo por artista (blocking) para solo buscar similitud en las filas que comparten artista y con esto tambien minimizamos el ecenario donde se le asigne una cancion de nombre muy parecido echa por otro artista al nuevo dataset 
+
+resultados de la implementacion:
+PROCESO COMPLETADO Total TSORT: 5000 Matches encontrados: 2968 (59.36%) Perdidas: 2032
+
+La utilizacion de fuzzy matching dio peores resultados de lo esperado identifique 4 fallas que detienen el avance las cuales son:
+- Artistas escritos diferente
+- Títulos con formatos distintos
+- Canciones antiguas que Spotify guarda con otro artista
+
+y el problemas mas grande de momento 680 artistas de TSORT NO existen en el dataset Spotify, el enfoque que dare a continuacion es hacer mas felxible la busqueda del nombre de las canciones esperando mitigar el numero de artistas faltantes tomando en cuenta que las audio features no deberian cambiar en demacia entre la misma cancion aunque la interpreten dos artistas distintos.
+
+Los nuevos resultados representan una mejora sustancial sobre las anteriores:
+PROCESO COMPLETADO
+Total TSORT: 5000
+Matches encontrados: 4647 (92.94%)
+Perdidas: 353
+
+Para las restantes 353 canciones aplicaremos un proceso de fuzzy matching mas relajado con un 80% de coincidencia en lugar del 90% anterior.
+
+Resultados:
+PROCESO COMPLETADO
+Total TSORT: 5000
+Matches encontrados: 4853 (97.06%)
+Perdidas: 147
+
+Las ultimas 147 canciones no encontradas representan pistas de audio que simplemente no se encontraban en el dataset de spotify por la antiguedad o por ser muy regionales.
+
+Nuestro dataset de momento presenta las siguientes columnas:
+artist,name,year,final_score,raw_usa,raw_eng,raw_eur,raw_row,valence,energy,tempo,danceability,mode,acousticness,loudness
+
+Despues de ello realizamos un script rellene los valores nulos, utilizaremos una técnica de Imputación por Media de Grupo (Año). ya que las características sonoras (como el loudness o el acousticness) suelen estar muy ligadas a la tecnología y tendencias de producción de cada año específico.
+
+Sigguiente paso agrupacion:
+
+Clustering (K-Means) para crear "Estilos". Agrupamos las canciones en 4 clusters y los nombramos. Al entrenar el modelo, la Y será una variable categórica (el ID del cluster) lo que facilitara la prediccion de los "estados de animo" de la musica 
+
+1. El Cluster "Hedonismo y Estabilidad" (Alta Energía / Alta Valencia)
+
+Este bloque representa épocas de optimismo, crecimiento económico o post-conflictos exitosos.
+
+    Variables clave: danceability alta, valence alta, energy alta, loudness alto.
+
+2. El Cluster "Resistencia y Tensión" (Alta Energía / Baja Valencia)
+
+Representa periodos de fricción social, guerras o descontento juvenil. Es energía pura, pero canalizada a través de la frustración o la agresividad.
+
+    Variables clave: energy muy alta, loudness alto, valence baja, mode (predominio de menores).
+
+3. El Cluster "Vulnerabilidad e Introspección" (Baja Energía / Baja Valencia)
+
+Representa el repliegue de la sociedad hacia lo privado. Es la música de la depresión económica o del desencanto.
+
+    Variables clave: acousticness alta, energy baja, valence baja, tempo lento.
+
+4. El Cluster "Serenidad y Tradición" (Baja Energía / Alta Valencia)
+
+Representa periodos de calma, conservadurismo o una sociedad que busca el confort en lo conocido.
+
+    Variables clave: valence alta, acousticness alta, energy baja, tempo moderado.
+
+el sguiente paso es tranformar el dataset de "1 fila = 1 canción" a "1 fila = 1 año" a subes que lo agrupamos en lustros para reducir el ruido y tener un bloque temporal de comparacion y quitamos las varibles audio feaures que se utilizamos para obtener los clusters pues ya no las usamos
+
+despues de filtrar los lustros con poca informacion nos quedamos con 19 lustros.
+
+Pasamos  la definicion de las variables geopolitcas que seran nuestras X en los modelos estas las obtenemos del dataset "Country-Year: V-Dem Full+Others version 16"
+STABILITY_INDEX	orden político	estructural 
+- = STABILITY = (v2x_libdem + v2x_polyarchy + v2xel_frefair) / 3
+- Alta estabilidad =  democracia + instituciones fuertes + elecciones confiables
+
+TENSION_INDEX	conflicto social	emocional
+- TENSION = ((1 - v2x_delibdem) + (1 - v2x_egaldem)) / 2
+- Alta tensión = poco diálogo + desigualdad
+
+INEQUALITY_INDEX	desigualdad	estructural
+- INEQUALITY = 1 - v2x_egaldem
+- Alta desigualdad = poder concentrado + exclusión social
+
+SOCIAL_PARTICIPATION	actividad social	dinámica
+- SOCIAL_PARTICIPATION = v2x_partipdem
+- Alta participación = sociedad activa, movilizada
+
+POLITICAL_CHANGE	cambio histórico	temporal
+- POLITICAL_CHANGE = Δ(v2x_polyarchy)
+- Alto cambio = transiciones políticas / crisis / revoluciones
+
+asi quedo el dataset final:
+Variables musicales (respuesta)
+
+hedonismo_estabilidad
+
+resistencia_tension
+
+serenidad_tradicion
+
+vulnerabilidad_introspeccion
+
+Variables geopolíticas (explicativas)
+
+STABILITY_INDEX
+
+TENSION_INDEX
+
+INEQUALITY_INDEX
+
+SOCIAL_PARTICIPATION
+
+POLITICAL_CHANGE
+
+El análisis se restringió a los periodos y regiones donde existía información simultánea en ambas fuentes, resultando en una ventana temporal efectiva de 1940 a 2010.
+
+ Hedonismo y Estabilidad
+
+Regresiones simples:
+
+Todas las variables independientes tienen R² muy bajos (<0.03).
+
+Esto indica que ninguna variable por sí sola explica el comportamiento del hedonismo musical.
+
+Regresión múltiple lineal:
+
+R² = 0.2457 → hay cierta explicación combinando variables, pero todavía limitada.
+
+Regresión polinómica múltiple (G2):
+
+R² = 0.6641 → gran mejora, mostrando que la relación entre la geopolítica y el hedonismo no es lineal.
+
+La polinómica captura interacciones y efectos curvos.
+
+ Conclusión: Para Hedonismo, es mejor un modelo polinómico múltiple, y las variables tienen efectos combinados más importantes que individualmente.
+
+ Resistencia y Tensión
+
+Regresiones simples:
+
+STABILITY, TENSION, INEQUALITY y SOCIAL_PARTICIPATION tienen algo de correlación (R² entre 0.04 y 0.09).
+
+POLITICAL_CHANGE por sí sola no tiene efecto.
+
+Regresión múltiple lineal:
+
+R² = 0.7913 → combinando todas las variables se explica casi el 80% de la variabilidad.
+
+Polinómica múltiple (G2):
+
+R² = 0.9233 → mejora significativa → efectos no lineales importantes.
+
+ Conclusión: Resistencia y tensión está muy correlacionada con múltiples factores geopolíticos, y la polinómica múltiple captura mejor los efectos no lineales.
+
+ Serenidad y Tradición
+
+Regresiones simples:
+
+R² muy bajos (<0.06), ninguna variable sola predice bien la serenidad.
+
+Regresión múltiple lineal:
+
+R² = 0.4255 → combinación de variables ayuda, pero aún explicación moderada.
+
+Polinómica múltiple (G2):
+
+R² = 0.8453 → fuerte mejora → efectos combinados y no lineales son clave.
+
+ Conclusión: Al igual que Hedonismo, polinómica múltiple es mejor, indicando que la serenidad depende de interacciones complejas entre variables.
+
+ Vulnerabilidad e Introspección
+
+Regresiones simples:
+
+Cada variable explica poco por sí sola (R² < 0.21 incluso en polinómicas simples).
+
+Regresión múltiple lineal:
+
+R² = 0.6739 → buena explicación combinando variables.
+
+Polinómica múltiple (G2):
+
+R² = 0.9422 → mejor modelo de todos los casos → relación muy no lineal y dependiente de interacciones.
+
+Conclusión: La vulnerabilidad es muy sensible a combinaciones y efectos no lineales de los factores geopolíticos.
+
+ Conclusiones generales
+
+Variables independientes solas:
+
+Ninguna variable por sí sola explica mucho. R² bajos en regresiones simples → los efectos individuales son limitados.
+
+Regresión múltiple:
+
+Siempre mejora la explicación → la música responde a múltiples factores geopolíticos combinados.
+
+Regresión polinómica múltiple:
+
+Siempre superior a la lineal → las relaciones no son lineales, hay interacciones y efectos curvos.
+
+Variables más relevantes (por impacto aproximado):
+
+Resistencia y tensión: TENSION_INDEX, INEQUALITY_INDEX, STABILITY_INDEX
+
+Vulnerabilidad: TENSION_INDEX e INEQUALITY_INDEX
+
+Hedonismo y Serenidad: combinación de STABILITY_INDEX y SOCIAL_PARTICIPATION
+
+Recomendación de modelo:
+
+Para todos los Y: polinómica múltiple grado 2 es la mejor opción.
+
+Las regresiones simples son útiles solo para explorar tendencias lineales débiles.
+
+
+
+## bibliografia 
+
+https://tsort.info/music/charts.htm [sitio original del dataset de mesica]
+
+https://github.com/fjodor/tsortmusicr [Repositorio de github donde obtuve dataset limpio]
+
+https://www.kaggle.com/datasets/amitanshjoshi/spotify-1million-tracks?resource=download [Dataset de Audio Features de spotify]
+
+https://www.v-dem.net/data/the-v-dem-dataset/country-year-v-dem-fullothers-v16/ [variables geopoliticas]
+
